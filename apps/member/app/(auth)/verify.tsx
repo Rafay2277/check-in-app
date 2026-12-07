@@ -1,9 +1,11 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -32,6 +34,7 @@ export default function VerifyScreen() {
   }, [cooldown]);
 
   async function onVerify() {
+    Keyboard.dismiss();
     setError(null);
     setBusy(true);
     try {
@@ -62,35 +65,47 @@ export default function VerifyScreen() {
         style={styles.wrap}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        <View>
-          <BrandMark size={72} />
-          <Text style={styles.title}>Enter your code.</Text>
-          <Text style={styles.copy}>
-            Sent to <Text style={styles.phone}>{params.phone}</Text>
-          </Text>
-          <TextInput
-            style={styles.input}
-            value={code}
-            onChangeText={setCode}
-            keyboardType="number-pad"
-            maxLength={6}
-            placeholder="000000"
-            placeholderTextColor={colors.muted}
-            textContentType="oneTimeCode"
-          />
-          {error ? <Text style={styles.error}>{error}</Text> : null}
-          <Pressable onPress={onResend} disabled={cooldown > 0}>
-            <Text style={[styles.resend, cooldown > 0 && styles.resendDisabled]}>
-              {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend code"}
+        {/* Taps outside the field close the keyboard (number-pad has no Done key). */}
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+          showsVerticalScrollIndicator={false}
+        >
+          <Pressable onPress={Keyboard.dismiss} accessible={false}>
+            <BrandMark size={72} />
+            <Text style={styles.title}>Enter your code.</Text>
+            <Text style={styles.copy}>
+              Sent to <Text style={styles.phone}>{params.phone}</Text>
             </Text>
+            <TextInput
+              style={styles.input}
+              value={code}
+              onChangeText={setCode}
+              keyboardType="number-pad"
+              maxLength={6}
+              placeholder="000000"
+              placeholderTextColor={colors.muted}
+              textContentType="oneTimeCode"
+            />
+            {error ? <Text style={styles.error}>{error}</Text> : null}
+            <Pressable onPress={onResend} disabled={cooldown > 0}>
+              <Text style={[styles.resend, cooldown > 0 && styles.resendDisabled]}>
+                {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend code"}
+              </Text>
+            </Pressable>
           </Pressable>
+        </ScrollView>
+        {/* Outside the scroll view so it stays pinned just above the keyboard. */}
+        <View style={styles.footer}>
+          <GoldButton
+            label="Verify"
+            onPress={onVerify}
+            loading={busy}
+            disabled={code.length !== 6}
+          />
         </View>
-        <GoldButton
-          label="Verify"
-          onPress={onVerify}
-          loading={busy}
-          disabled={code.length !== 6}
-        />
       </KeyboardAvoidingView>
     </Screen>
   );
@@ -100,9 +115,11 @@ const styles = StyleSheet.create({
   safe: { paddingBottom: 28 },
   wrap: {
     flex: 1,
-    justifyContent: "space-between",
     paddingTop: 8,
   },
+  scroll: { flex: 1 },
+  scrollContent: { flexGrow: 1, paddingBottom: 16 },
+  footer: { paddingTop: 12 },
   title: {
     color: colors.ink,
     fontFamily: fonts.sansSemi,
