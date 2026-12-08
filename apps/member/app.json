@@ -21,7 +21,7 @@
         "backgroundColor": "#111111"
       },
       "package": "com.fourtillfour.checkin",
-      "versionCode": 16
+      "versionCode": 17
     },
     "plugins": [
       "expo-router",
