@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.normalizePointsFieldKey = normalizePointsFieldKey;
 exports.normalizeCustomObjectFieldKey = normalizeCustomObjectFieldKey;
+exports.resolveCheckinContactInfo = resolveCheckinContactInfo;
 exports.resolveCheckinMemberType = resolveCheckinMemberType;
 exports.createGhlCheckinHistoryRecord = createGhlCheckinHistoryRecord;
 exports.findGhlContactByPhone = findGhlContactByPhone;
@@ -112,22 +113,33 @@ function normalizeTag(tag) {
         .replace(/\s+/g, " ");
 }
 /**
- * Check-in record "member_type": active_member when the contact carries the
- * Active Member tag, otherwise community (general member).
+ * Reads the GHL contact once for a new Check-ins record:
+ * - member_type: active_member when the contact carries the Active Member tag,
+ *   otherwise community (general member).
+ * - contactName: used for the record's display name ("<name> - <date>").
  * Throws if the contact cannot be read so the outbox retries instead of
- * recording a wrong "community" value.
+ * recording a wrong "community" value or a nameless record.
  */
-async function resolveCheckinMemberType(ghlContactId) {
+async function resolveCheckinContactInfo(ghlContactId) {
     if (config_1.env.MOCK_INTEGRATIONS) {
         console.log(`[MOCK GHL] member_type for contact ${ghlContactId} → community`);
-        return "community";
+        return { memberType: "community", contactName: "" };
     }
     const { contact } = await fetchGhlContactRaw(ghlContactId);
     const tags = Array.isArray(contact.tags) ? contact.tags : [];
     const activeTag = normalizeTag(config_1.env.GHL_ACTIVE_MEMBER_TAG || "active member");
-    return tags.some((t) => normalizeTag(t) === activeTag)
-        ? "active_member"
-        : "community";
+    const str = (v) => (typeof v === "string" ? v.trim() : "");
+    const contactName = str(contact.name) ||
+        [str(contact.firstName), str(contact.lastName)].filter(Boolean).join(" ");
+    return {
+        memberType: tags.some((t) => normalizeTag(t) === activeTag)
+            ? "active_member"
+            : "community",
+        contactName: contactName.replace(/\s+/g, " "),
+    };
+}
+async function resolveCheckinMemberType(ghlContactId) {
+    return (await resolveCheckinContactInfo(ghlContactId)).memberType;
 }
 /**
  * One Custom Object record per visit, associated to the Contact (history for automations).
@@ -158,7 +170,7 @@ async function createGhlCheckinHistoryRecord(ghlContactId, pointsTotal, checkinD
         const pointsKey = normalizeCustomObjectFieldKey(config_1.env.GHL_CHECKIN_OBJECT_POINTS_FIELD_KEY || "points_total");
         const nameKey = normalizeCustomObjectFieldKey(config_1.env.GHL_CHECKIN_OBJECT_NAME_FIELD_KEY || "check_in");
         const memberTypeKey = normalizeCustomObjectFieldKey(config_1.env.GHL_CHECKIN_OBJECT_MEMBER_TYPE_FIELD_KEY || "member_type");
-        const memberType = await resolveCheckinMemberType(ghlContactId);
+        const { memberType, contactName } = await resolveCheckinContactInfo(ghlContactId);
         const properties = {
             [dateKey]: checkinDate,
             [pointsKey]: pointsTotal,
@@ -166,7 +178,10 @@ async function createGhlCheckinHistoryRecord(ghlContactId, pointsTotal, checkinD
         };
         if (nameKey) {
             // Primary display field on the Check-ins object (required by many GHL schemas).
-            properties[nameKey] = `Check-in ${checkinDate}`;
+            // e.g. "Joshua David Renshaw - 2026-12-23"; date only when GHL has no name.
+            properties[nameKey] = contactName
+                ? `${contactName} - ${checkinDate}`
+                : `Check-in ${checkinDate}`;
         }
         const createRes = await fetch(`${config_1.env.GHL_API_BASE_URL}/objects/${encodeURIComponent(schemaKey)}/records`, {
             method: "POST",

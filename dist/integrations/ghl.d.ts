@@ -13,12 +13,20 @@ export declare function normalizePointsFieldKey(raw: string): string;
  */
 export declare function normalizeCustomObjectFieldKey(raw: string): string;
 export type CheckinMemberType = "active_member" | "community";
+export type CheckinContactInfo = {
+    memberType: CheckinMemberType;
+    /** Contact's full name from GHL, or "" when GHL has none. */
+    contactName: string;
+};
 /**
- * Check-in record "member_type": active_member when the contact carries the
- * Active Member tag, otherwise community (general member).
+ * Reads the GHL contact once for a new Check-ins record:
+ * - member_type: active_member when the contact carries the Active Member tag,
+ *   otherwise community (general member).
+ * - contactName: used for the record's display name ("<name> - <date>").
  * Throws if the contact cannot be read so the outbox retries instead of
- * recording a wrong "community" value.
+ * recording a wrong "community" value or a nameless record.
  */
+export declare function resolveCheckinContactInfo(ghlContactId: string): Promise<CheckinContactInfo>;
 export declare function resolveCheckinMemberType(ghlContactId: string): Promise<CheckinMemberType>;
 /**
  * One Custom Object record per visit, associated to the Contact (history for automations).
