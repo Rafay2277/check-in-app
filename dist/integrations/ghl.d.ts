@@ -12,6 +12,14 @@ export declare function normalizePointsFieldKey(raw: string): string;
  * {{custom_objects.check_ins.checkin_date}} → checkin_date
  */
 export declare function normalizeCustomObjectFieldKey(raw: string): string;
+export type CheckinMemberType = "active_member" | "community";
+/**
+ * Check-in record "member_type": active_member when the contact carries the
+ * Active Member tag, otherwise community (general member).
+ * Throws if the contact cannot be read so the outbox retries instead of
+ * recording a wrong "community" value.
+ */
+export declare function resolveCheckinMemberType(ghlContactId: string): Promise<CheckinMemberType>;
 /**
  * One Custom Object record per visit, associated to the Contact (history for automations).
  * No-ops when object key is empty or association cannot be resolved.

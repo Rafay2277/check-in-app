@@ -130,6 +130,37 @@ async function resolveCheckinAssociation(
   return null;
 }
 
+export type CheckinMemberType = "active_member" | "community";
+
+function normalizeTag(tag: unknown): string {
+  return String(tag ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+}
+
+/**
+ * Check-in record "member_type": active_member when the contact carries the
+ * Active Member tag, otherwise community (general member).
+ * Throws if the contact cannot be read so the outbox retries instead of
+ * recording a wrong "community" value.
+ */
+export async function resolveCheckinMemberType(
+  ghlContactId: string
+): Promise<CheckinMemberType> {
+  if (env.MOCK_INTEGRATIONS) {
+    console.log(`[MOCK GHL] member_type for contact ${ghlContactId} → community`);
+    return "community";
+  }
+
+  const { contact } = await fetchGhlContactRaw(ghlContactId);
+  const tags = Array.isArray(contact.tags) ? contact.tags : [];
+  const activeTag = normalizeTag(env.GHL_ACTIVE_MEMBER_TAG || "active member");
+  return tags.some((t) => normalizeTag(t) === activeTag)
+    ? "active_member"
+    : "community";
+}
+
 /**
  * One Custom Object record per visit, associated to the Contact (history for automations).
  * No-ops when object key is empty or association cannot be resolved.
@@ -177,9 +208,15 @@ export async function createGhlCheckinHistoryRecord(
       env.GHL_CHECKIN_OBJECT_NAME_FIELD_KEY || "check_in"
     );
 
+    const memberTypeKey = normalizeCustomObjectFieldKey(
+      env.GHL_CHECKIN_OBJECT_MEMBER_TYPE_FIELD_KEY || "member_type"
+    );
+    const memberType = await resolveCheckinMemberType(ghlContactId);
+
     const properties: Record<string, string | number> = {
       [dateKey]: checkinDate,
       [pointsKey]: pointsTotal,
+      [memberTypeKey]: memberType,
     };
     if (nameKey) {
       // Primary display field on the Check-ins object (required by many GHL schemas).

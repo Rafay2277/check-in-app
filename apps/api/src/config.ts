@@ -94,6 +94,10 @@ const envSchema = z.object({
   GHL_CHECKIN_OBJECT_POINTS_FIELD_KEY: z.string().optional().default("points_total"),
   /** Primary/display name field on the Check-ins object ({{custom_objects.check_ins.check_in}}). */
   GHL_CHECKIN_OBJECT_NAME_FIELD_KEY: z.string().optional().default("check_in"),
+  /** Dropdown on the Check-ins object ({{custom_objects.check_ins.member_type}}): active_member | community. */
+  GHL_CHECKIN_OBJECT_MEMBER_TYPE_FIELD_KEY: z.string().optional().default("member_type"),
+  /** Contact tag that marks an Active Member (case-insensitive). Everyone else is "community". */
+  GHL_ACTIVE_MEMBER_TAG: z.string().optional().default("active member"),
   /**
    * Association id between Contact and Check-ins (Settings → Custom Objects → Associations).
    * Required to write history unless associations.readonly can auto-resolve it.
